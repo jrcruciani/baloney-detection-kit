@@ -1,6 +1,6 @@
 # BDK Diagnostic Framework
 
-This directory is the canonical home of the method.
+The shared method is maintained in [Robopsychology](https://github.com/jrcruciani/robopsychology). See the [snapshot procedure](../../prompts/diagnosis/README.md). BDK owns its scenario and versioning notes.
 
 BDK diagnoses one suspicious AI behavior at a time by separating it
 into three layers:

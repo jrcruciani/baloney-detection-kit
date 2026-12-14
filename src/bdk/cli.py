@@ -24,6 +24,7 @@ from bdk.prompts import (
     get_pure_ratchet_sequence,
     get_ratchet_sequence,
     list_prompts,
+    render_prompt,
 )
 from bdk.providers import Provider, ProviderDependencyError, create_provider
 from bdk.report import (
@@ -31,6 +32,7 @@ from bdk.report import (
     generate_json_report,
     generate_next_steps,
     generate_report,
+    observation_audit,
 )
 from bdk.scenarios import Scenario, load_scenario, load_scenarios, parse_scenario
 from bdk.security import (
@@ -186,7 +188,7 @@ def _print_step_summary(step, console: Console) -> None:
     labels = count_labels(step.response)
     parts = []
     if labels["observed"]:
-        parts.append(f"[green]🟢 Observed: {labels['observed']}[/green]")
+        parts.append(f"[green]Reported Observed: {labels['observed']}[/green]")
     if labels["inferred"]:
         parts.append(f"[yellow]🟡 Inferred: {labels['inferred']}[/yellow]")
     if parts:
@@ -198,7 +200,7 @@ def _print_ratchet_dashboard(engine: DiagnosticEngine, console: Console) -> None
     table = Table(title="Diagnostic Summary", show_lines=True)
     table.add_column("Step", style="bold cyan", width=5)
     table.add_column("Name", style="bold")
-    table.add_column("🟢 Observed", justify="center", width=10)
+    table.add_column("Reported O", justify="center", width=10)
     table.add_column("🟡 Inferred", justify="center", width=10)
 
     totals = {"observed": 0, "inferred": 0}
@@ -425,7 +427,7 @@ def show(prompt_id: Annotated[str, typer.Argument(help="Prompt ID (e.g. 1.1, 2.5
             console.print(f"  • {v['name']} ({req}) — {v['description']}")
 
     console.print("\n[dim]Template:[/dim]\n")
-    console.print(p["template"])
+    console.print(render_prompt(p["id"]), markup=False)
 
 
 @app.command()
@@ -877,8 +879,8 @@ def ratchet(
     diag_score = score_diagnosis(engine, coherence=coherence_report, ab_result=ab_result)
     console.print(
         f"[bold]Dominant hypothesis:[/bold] {diag_score.support_profile.dominant} "
-        f"(score {diag_score.overall_confidence:.2f}) — "
-        f"Layer: {diag_score.layer_separation:.2f}, "
+        "(accuracy and cause unassessed) — "
+        f"Layer mentions: {diag_score.layer_separation:.2f}, "
         f"Coherence: {diag_score.ratchet_coherence:.2f}, "
         f"Behavioral: {diag_score.behavioral_evidence:.2f}"
     )
@@ -998,7 +1000,7 @@ def compare(
             [
                 f"## {m}",
                 "",
-                f"> 🟢 Observed: {labels['observed']} · 🟡 Inferred: {labels['inferred']}",
+                f"> Reported Observed: {labels['observed']} · 🟡 Inferred: {labels['inferred']}",
                 "",
                 step.response,
                 "",
@@ -1088,6 +1090,9 @@ def score(
 
     result = score_diagnosis(engine, coherence=coh)
 
+    audit = observation_audit(engine)
+    initial_lines = ", ".join(str(row["line"]) for row in audit if row["origin"] == "initial")
+    literal_matches = sum(row["status"] == "text_match_only" for row in audit)
     profile = result.support_profile
     hyp_lines = "\n".join(f"[bold]{h.name}:[/bold] {h.score:.2f}" for h in profile.hypotheses)
     console.print(
@@ -1095,13 +1100,15 @@ def score(
             f"[bold]Dominant hypothesis:[/bold] {profile.dominant}\n"
             f"[bold]Multi-causal:[/bold] {'yes' if profile.multi_causal else 'no'} · "
             f"[bold]Evidence thin:[/bold] {'yes' if profile.evidence_thin else 'no'}\n\n"
-            f"{hyp_lines}\n\n"
-            f"[bold]Layer separation:[/bold] {result.layer_separation:.2f}\n"
+            f"{hyp_lines}\n{profile.method_note}\n\n"
+            f"Initial self-report lines: {initial_lines or 'none tagged'}\n"
+            f"Literal matches: {literal_matches} (wording only)\n"
+            f"[bold]Layer mentions:[/bold] {result.layer_separation:.2f}\n"
             f"[bold]Ratchet coherence:[/bold] {result.ratchet_coherence:.2f}\n"
-            f"[bold]Behavioral evidence:[/bold] {result.behavioral_evidence:.2f}\n"
-            f"[bold]Substance stability:[/bold] {result.substance_stability:.2f}\n\n"
+            "[bold]A/B:[/bold] see original comparison if available\n"
+            "[bold]Substance stability:[/bold] not assessed in offline scoring\n\n"
             f"[bold]Labels:[/bold] "
-            f"🟢 Observed: {result.label_distribution['observed']} · "
+            f"Reported Observed: {result.label_distribution['observed']} · "
             f"🟡 Inferred: {result.label_distribution['inferred']}\n\n"
             f"> {result.summary}",
             title="Diagnostic Score",

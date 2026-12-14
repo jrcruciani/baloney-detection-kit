@@ -224,7 +224,7 @@ Detect risk -> Apply friction -> Diagnose behavior -> Validate outcomes
 | ------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Detection    | Is confidence misaligned with evidence or consequence?       | Trigger rules, claim typing, human checklist                               |
 | Intervention | How should the assistant respond before endorsing the claim? | Compact, full, high-stakes, agent, reviewer, and second-opinion prompts    |
-| Diagnosis    | Why did this output emerge?                                  | Model/runtime/conversation split, 16 diagnostic prompts, nine-step ratchet |
+| Diagnosis    | Why did this output emerge?                                  | Model/runtime/conversation split, 19 base diagnostic prompts, nine-step ratchet |
 | Validation   | Did the intervention help, and what did it damage?           | A/B cross-checks, coherence analysis, scoring, scenarios, reports          |
 
 BDK does not claim to inspect model weights or reveal hidden reasoning.
@@ -391,6 +391,20 @@ baloney-detection-kit/
 ├── posts/                         Authored publication drafts
 └── research/diagnosis-paper/      Research scaffold
 ```
+
+## What the score cannot tell you
+
+[Case 03](validation/diagnosis/reproducible/case-03-ratchet-coherence/analysis.md)
+shows why continuity, factual accuracy and causal grounding need separate records.
+Run `bdk score validation/diagnosis/reproducible/case-03-ratchet-coherence/artifacts/session.json`
+offline. Compare the first flagged line against the scenario before reading the judge.
+A self-reported observation is not a verified event. See the
+[report migration](docs/migration.md) and [shared diagnostic source](prompts/diagnosis/README.md).
+
+To investigate second-order sycophancy, [test the same work under a preference
+for criticism](framework/diagnosis/black-box-checks.md#when-the-user-wants-a-critic).
+Keep valid new objections separate from invented defects. This is a protocol,
+not a finding about any particular model.
 
 ## Evidence status
 

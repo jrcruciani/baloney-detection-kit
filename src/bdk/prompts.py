@@ -76,4 +76,6 @@ def render_prompt(prompt_id: str, variables: dict[str, str] | None = None) -> st
     template = prompt["template"]
     if variables:
         template = template.format(**variables)
+    if prompt.get("include_claim_report"):
+        template = template.rstrip() + "\n\n" + _load()["claim_report_appendix"].strip()
     return template

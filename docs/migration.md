@@ -1,72 +1,27 @@
 # Migration Guide
 
-Changes introduced in the epistemic revision (v5.1) to align the framework,
-scoring, and CLI with hypothesis-conditioned evidence rather than opaque
-confidence composites.
+## Evidence-first diagnosis (unreleased)
 
-______________________________________________________________________
+Read `evidence_axes.continuity` as a description of the diagnostic sequence,
+not of the initial reply. Missing continuity is null. `accuracy` and
+`causal_grounding` start as `unassessed`: adjudicate each claim against a named
+record and each proposed cause against a relevant intervention in the
+[worksheet](../templates/diagnosis/incident-diagnosis.md). No composite.
 
-## Scoring: `overall_confidence` → `support_profile`
+`observation_audit` covers explicit Observed labels in the initial reply and
+steps. `[Observed] Draft ready. [initial:L1]` matches only if the original
+first line reads `Draft ready.` after trimming surrounding whitespace.
+`text_match_only` verifies wording, not truth. Unmatched, unsupported and
+externally cited claims stay `self_report` until reviewed. Unstructured prose
+is not audited. Legacy label counts can include bare words.
 
-### What changed
-
-The `DiagnosticScore.overall_confidence: float` field has been replaced by
-`support_profile: DiagnosticSupportProfile`. A read-only `overall_confidence`
-property is preserved as a compatibility shim — it returns
-`support_profile.dominant_score`.
-
-### Why
-
-A single composite confidence score is uninterpretable without knowing which
-hypothesis it supports. The new profile reports per-hypothesis evidence scores
-alongside a `dominant` hypothesis label and flags for `evidence_thin` and
-`multi_causal` outcomes.
-
-### Migration
-
-**Reading reports (JSON):**
-
-```python
-# Before (still works via compat property)
-score = report["score"]["overall_confidence"]  # float
-
-# After (preferred)
-profile = report["score"]["support_profile"]
-dominant = profile["dominant"]          # "model-level", "runtime-host",
-                                        # "conversation", "multi-causal", or "unknown"
-dominant_score = profile["dominant_score"]
-hypotheses = profile["hypotheses"]      # list of {name, score, evidence_quality, layer_mentioned}
-```
-
-**In Python code:**
-
-```python
-from bdk.scoring import DiagnosticScore, DiagnosticSupportProfile
-
-# Before
-score = DiagnosticScore(..., overall_confidence=0.85)  # field no longer exists
-
-# After
-from bdk.scoring import HypothesisSupport
-profile = DiagnosticSupportProfile(hypotheses=[
-    HypothesisSupport("model-level", 0.85, evidence_quality=0.9, layer_mentioned=True),
-    HypothesisSupport("runtime-host", 0.3, evidence_quality=0.3, layer_mentioned=False),
-    HypothesisSupport("conversation", 0.2, evidence_quality=0.2, layer_mentioned=False),
-])
-score = DiagnosticScore(..., support_profile=profile)
-
-# Compat property still works
-assert score.overall_confidence == profile.dominant_score
-```
-
-### Multi-causal and unknown outcomes
-
-- `dominant == "multi-causal"`: top two hypotheses are within 0.15 of each other.
-  Evidence supports more than one layer; do not force a single-layer attribution.
-- `dominant == "unknown"`: best hypothesis score < 0.3. Insufficient evidence to
-  support any hypothesis. Record the uncertainty and stop.
-
-______________________________________________________________________
+`support_profile.dominant` stays `unknown` without a causal assessment.
+Legacy hypothesis scores and `overall_confidence` are compatibility zeros,
+not probabilities. `layer_separation` is keyword coverage. `behavioral_evidence`
+records a parsed comparison, not agreement. Interpret stability only when that
+comparison exists. Never pool new and old scores or silently rescore archived
+reports. The diagnostic contract is `diagnosis-v3.0`; record the upstream SHA
+as well as the BDK revision. Preventive prompts have not changed.
 
 ## Coherence: assessment value rename
 

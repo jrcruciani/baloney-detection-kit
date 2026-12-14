@@ -17,9 +17,9 @@ from bdk.prompts import (
 
 
 class TestListPrompts:
-    def test_returns_all_21_prompts(self):
+    def test_returns_all_24_prompts(self):
         prompts = list_prompts()
-        assert len(prompts) == 21  # 16 original + 5 diagnostic variants
+        assert len(prompts) == 24  # 19 original + 5 diagnostic variants
 
     def test_each_prompt_has_required_fields(self):
         for p in list_prompts():
@@ -52,7 +52,7 @@ class TestListPrompts:
     def test_filter_by_diagnostic_mode(self):
         diag = list_prompts(mode="diagnostic")
         assert all(p["mode"] == "diagnostic" for p in diag)
-        assert len(diag) == 16  # 11 original + 5 variants
+        assert len(diag) == 19  # 14 original + 5 variants
 
     def test_filter_by_intervention_mode(self):
         inter = list_prompts(mode="diagnostic+intervention")
@@ -60,7 +60,7 @@ class TestListPrompts:
         assert len(inter) == 5
 
     def test_filter_none_returns_all(self):
-        assert len(list_prompts(mode=None)) == 21
+        assert len(list_prompts(mode=None)) == 24
 
 
 class TestGetPrompt:
@@ -80,6 +80,11 @@ class TestGetPrompt:
 
 
 class TestRenderPrompt:
+    def test_evidence_boundary(self):
+        assert "[initial:L1]" in render_prompt("1.2")
+        assert "All predictions are Inferred" in render_prompt("3.2d")
+        assert {"1.5", "2.6", "4.4"} <= {p["id"] for p in list_prompts()}
+
     def test_render_without_variables(self):
         text = render_prompt("1.1")
         assert "second intention diagnosis" in text.lower()

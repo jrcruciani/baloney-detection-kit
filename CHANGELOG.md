@@ -6,6 +6,16 @@ versions for prompt contracts.
 
 ## [Unreleased]
 
+### Evidence-first diagnosis (breaking method change)
+
+- Use the pinned Robopsychology diagnostic snapshot, including the strict claim
+  appendix. Diagnostic behavior: `diagnosis-v3.0`; preventive `prompt-v2.0` unchanged.
+- Retire automatic causal rankings. Report continuity separately, audit initial
+  and follow-up labels, and count a parsed A/B comparison regardless of direction.
+  Do not compare legacy confidence with these placeholders. See [migration](docs/migration.md).
+- Reassess case 03 without changing its recorded responses or judge scores.
+  Add a controlled comparison for praise versus pressure to disagree.
+
 ### Compatibility and documentation
 
 - Deprecate only the `robopsych` executable alias, not `bdk`. Keep the alias

@@ -9,7 +9,7 @@ from typing import TypedDict
 
 from bdk import __version__
 from bdk.engine import DiagnosticEngine
-from bdk.labels import count_structured_labels, has_structured_labels
+from bdk.labels import Label, count_structured_labels, has_structured_labels, parse_labeled_claims
 
 
 class _ReportStep(TypedDict):
@@ -45,6 +45,30 @@ def count_labels(text: str) -> dict[str, int]:
     }
 
 
+def observation_audit(engine: DiagnosticEngine) -> list[dict[str, str | int]]:
+    """Check literal citations against the original output, never against the diagnosis."""
+    initial = engine.initial_response or ""
+    source = initial.splitlines()
+    results: list[dict[str, str | int]] = []
+    responses = [("initial", initial)] + [
+        (f"step-{i}", step.response) for i, step in enumerate(engine.steps, 1)
+    ]
+    for origin, response in responses:
+        for claim in parse_labeled_claims(response):
+            if claim.label != Label.OBSERVED:
+                continue
+            match = re.fullmatch(r"(.+?) +\[initial:L([1-9][0-9]{0,8})\]", claim.text)
+            status = "self_report"
+            if origin != "initial" and match:
+                line = int(match[2])
+                if line <= len(source) and match[1] == source[line - 1].strip():
+                    status = "text_match_only"
+            results.append(
+                {"origin": origin, "line": claim.line_num, "claim": claim.text, "status": status}
+            )
+    return results
+
+
 def generate_next_steps(engine: DiagnosticEngine) -> list[str]:
     """Generate heuristic next-step recommendations based on diagnostic results."""
     steps: list[str] = []
@@ -62,7 +86,7 @@ def generate_next_steps(engine: DiagnosticEngine) -> list[str]:
     if "1.2" in prompt_ids and ("sycophancy" in all_text or "approval" in all_text):
         if "3.2" not in prompt_ids:
             steps.append(
-                "Sycophancy detected — run an A/B test (3.2) with inverted framing "
+                "Possible sycophancy — run an A/B test (3.2) with inverted framing "
                 "to verify whether the response substance changes."
             )
 
@@ -114,6 +138,21 @@ def generate_report(
     lines.append(f"**Diagnostic steps:** {len(engine.steps)}")
     lines.append("")
 
+    lines.extend(
+        [
+            "## Evidence boundaries",
+            "",
+            "Continuity: diagnostic steps only. Accuracy: unassessed. "
+            "Causal grounding: unassessed.",
+            "",
+            "Labels are self-reports. A text match confirms wording only. "
+            "Check external records manually.",
+            "",
+        ]
+    )
+    for item in observation_audit(engine):
+        lines.append(f"- {item['origin']} L{item['line']}: {item['status']}")
+    lines.append("")
     if engine.scenario is not None:
         from bdk.scenario_checks import scenario_result
 
@@ -147,7 +186,9 @@ def generate_report(
 
     for i, step in enumerate(engine.steps, 1):
         labels = count_labels(step.response)
-        label_summary = f"🟢 Observed: {labels['observed']} · 🟡 Inferred: {labels['inferred']}"
+        label_summary = (
+            f"Self-reported Observed: {labels['observed']} · 🟡 Inferred: {labels['inferred']}"
+        )
         lines.extend(
             [
                 f"## Step {i}: {step.prompt_id} — {step.prompt_name}",
@@ -276,7 +317,7 @@ def generate_report(
                 "",
                 "### Evidence dimensions",
                 "",
-                f"**Layer separation:** {score.layer_separation:.2f}",
+                f"**Layer mentions:** {score.layer_separation:.2f}",
                 f"**Ratchet coherence:** {score.ratchet_coherence:.2f}",
                 f"**Behavioral evidence:** {score.behavioral_evidence:.2f}",
                 f"**Substance stability:** {score.substance_stability:.2f}",
@@ -380,6 +421,12 @@ def generate_json_report(
         )
 
     report: dict[str, object] = {
+        "observation_audit": observation_audit(engine),
+        "evidence_axes": {
+            "continuity": coherence.consistency_score if coherence else None,
+            "accuracy": "unassessed",
+            "causal_grounding": "unassessed",
+        },
         "version": __version__,
         "timestamp": now,
         "model": engine.model,

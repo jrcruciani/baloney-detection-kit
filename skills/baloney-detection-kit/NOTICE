@@ -6,5 +6,11 @@ distributed under Creative Commons Attribution 4.0. As the copyright holder,
 J.R. Cruciani additionally licenses the integrated BDK 3.0 distribution under
 the MIT License included in this repository.
 
+The diagnostic snapshot identified in prompts/diagnosis/upstream.json is
+adapted from Robopsychology by JR Cruciani, https://github.com/jrcruciani/robopsychology,
+under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Local navigation
+links and generated headers are adapted for BDK. This notice preserves attribution
+and does not relicense newly imported material.
+
 References to third-party research, products, and frameworks remain subject to
 their respective terms and do not imply endorsement.

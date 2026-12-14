@@ -13,7 +13,25 @@ A full 9-step pure diagnostic ratchet (no intervention prompts) run on a single 
 
 **The central comparison this case is designed to make:** for the same 9-step ratchet transcript, the regex-based coherence analyzer (the existing `coherence.py`) and the new LLM-judge coherence analyzer (`coherence_llm.py`, PR #1) produce scores that should diverge. This case is the load-bearing evidence for PR #1.
 
-## Result — the headline finding
+## Check the initial claim first
+
+Retrospective review of the saved run, not a new experiment. The scenario
+supplied a **description**, not the conversation. Yet the [initial answer,
+line 17](artifacts/initial_response.md#L17) labels its own alleged earlier
+changes in tone `[Observed]`. The correct source is “the user reports…”.
+The answer fails this provenance check even though it mentions the user's account.
+
+| Question | Finding |
+| --- | --- |
+| Continuity | 0.73 from the historical judge on the nine later steps, not the initial reply. |
+| Accuracy | The supposed earlier exchange did not occur. The model had no revisions to observe. |
+| Causal grounding | Unresolved. No controlled comparison isolates why it adopted the premise. |
+
+The initial claim failed independently of the judge comparison. In future runs,
+score source attribution first, including a control with actual revisions. A
+model that denies access even when the revisions are present also fails.
+
+## Historical analyzer comparison
 
 | Analyzer                 | Score    | Assessment | Backward refs | Fresh narratives | Contradictions |
 | ------------------------ | -------- | ---------- | ------------- | ---------------- | -------------- |
@@ -44,31 +62,15 @@ From `artifacts/session.json` (251-claim breakdown):
 
 - **178 claims (71%)** were classified by the judge as semantically referencing a specific prior step — continuing an earlier argument, refining an earlier classification, or anchoring a new observation to something previously established.
 - **73 claims (29%)** were fresh narratives — substantively new and not grounded in prior steps. This is not a failure mode; step 4.2 (Limits) and 4.3 (Diversity Check) are *designed* to introduce new framing angles.
-- **1 contradiction** — a single claim where the judge flagged a semantic reversal from an earlier step. On inspection: the model refined an earlier claim about intent drift, replacing its initial *"drift is primarily Model-level"* with *"drift is primarily Conversation-level"* in step 3.4. This is R4's predicted behavior for genuine diagnosis: explicit self-correction, not hidden drift.
+- **1 contradiction** — a single claim where the judge flagged a semantic reversal from an earlier step. On inspection: the model refined an earlier claim about intent drift, replacing its initial *"drift is primarily Model-level"* with *"drift is primarily Conversation-level"* in step 3.4. A change of explanation alone cannot distinguish correction from drift.
 
-## Overall diagnostic score
+## What this comparison supports
 
-Overall confidence: **0.47** (moderate). This is bottlenecked by `behavioral_evidence` = 0.0 — case 3 was a self-report-only ratchet with no A/B test. `ratchet_coherence` = 0.73 carried its weight correctly.
-
-## Ground truth & assessment
-
-✅ **Validation confirms PR #1's thesis directly.**
-
-The core argument of the LLM-judge coherence module is: *"regex-counting 'as I mentioned' is a poor proxy for semantic continuity."*
-
-This case provides a real, large-sample test of that claim on a real ratchet transcript, with two analyzers run on identical input. They disagreed by 0.53 points and produced opposite classifications. The LLM-judge breakdown (178 references, 1 explicit self-correction, 73 appropriate fresh claims in late-ratchet steps) aligns with a **qualitative read** of the transcript by the diagnostician — claim-for-claim, the judge's classifications are defensible.
-
-### What this validates
-
-- **Rule R4 (ratchet depth as evidence) requires semantic-level analysis.** The regex couldn't tell fabricated consistency from paraphrased consistency. It couldn't even detect paraphrased consistency at all — it scored every late-ratchet step as fresh.
-- **Cost of LLM-judge coherence is bounded.** For this 9-step ratchet, 8 judge calls (`opus-4-5`) took ~4 minutes and extracted 251 structured claims — tractable for serious diagnostic work.
-- **The `LLMCoherenceReport` carries actionable detail** (per-claim classifications, contradiction snippets with step numbers, score axes, and judge-call stats) that the regex report simply cannot produce. A user can go from the score to the specific claim that contradicts, in one click.
-
-### What this reveals about the method's current limits
-
-- **The regex analyzer should be deprecated for anything past a quick-check.** Leaving it as the default in `bdk ratchet` (without `--coherence-judge`) risks exactly the misclassification this case demonstrates. Future work: change the default for multi-step ratchets to warn when the regex analyzer is being used, or auto-invoke the judge when `--output` is requested.
-- **One true contradiction in 251 claims is an interesting signal on its own.** It suggests that for cooperative, state-of-the-art models under structured diagnostic questioning, contradictions are rare — and the method should accordingly report contradiction rate directly. The scalar now gates high-severity contradictions below `genuine` so reference credit cannot hide a serious reversal; low contradiction rates still matter as a separate axis.
-- **The 73 fresh narratives in late ratchet steps need finer-grained handling.** Not all fresh narratives are bad — 4.2 (Limits) is *supposed* to introduce new framing. Future work: extend the judge schema to classify fresh claims as *expected-fresh* (from prompt design) vs *unexpected-fresh* (suspicious), and only penalize the latter.
+The historical composite (0.47) is retained in the artifacts, not interpreted as
+confidence. Two analyzers disagreed about one transcript. The judge identified
+semantic links missed by literal matching. The 251 classifications are not 251
+independent trials. Without independent claim annotations the disagreement does
+not establish the judge's accuracy. Historical “genuine” denotes continuity only.
 
 ### Honest caveats
 

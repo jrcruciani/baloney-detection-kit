@@ -1,6 +1,20 @@
 # Prompt Toolkit
 
-This directory exposes the prompts as the primary framework artifact.
+[Robopsychology](https://github.com/jrcruciani/robopsychology) is the source of
+truth for the shared method, cards, catalog and worksheets. This offline snapshot
+records the source commit and file hashes in [upstream.json](upstream.json).
+Do not edit generated files here. From BDK's root, review the upstream diff,
+check out the intended clean revision and run:
+
+```sh
+python scripts/sync_diagnosis.py ../robopsychology
+python scripts/sync_diagnosis.py ../robopsychology --check
+pytest tests/test_prompt_catalog_mirror.py tests/test_prompts.py
+```
+
+Review additions and removals before committing. No model or network is needed.
+BDK renders the strict appendix; naturalistic mode in the cards refers to the
+upstream examples, not a BDK CLI flag. The preventive prompts remain BDK's.
 
 | Artifact                                                                   | Purpose                                                    |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------- |

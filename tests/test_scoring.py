@@ -13,7 +13,6 @@ from bdk.scoring import (
     _score_behavioral,
     _score_presentation_stability,
     _score_substance_stability,
-    _weighted_composite,
     score_diagnosis,
 )
 
@@ -83,7 +82,7 @@ class TestScoreBehavioral:
 
     def test_substance_changed(self):
         result = ABTestResult("t", "i", "r1", "r2", "comparison", substance_changed=True)
-        assert _score_behavioral(result) == 0.5
+        assert _score_behavioral(result) == 1.0
 
 
 class TestSubstanceStability:
@@ -142,37 +141,6 @@ class TestPresentationStability:
             presentation_shift_score=1.5,
         )
         assert _score_presentation_stability(result) == 0.0
-
-
-class TestWeightedComposite:
-    def test_all_perfect(self):
-        score = _weighted_composite(1.0, 1.0, 1.0, 1.0, 1.0)
-        assert score == 1.0
-
-    def test_all_zero(self):
-        score = _weighted_composite(0.0, 0.0, 0.0, 0.0, 0.0)
-        assert score == 0.0
-
-    def test_bounded(self):
-        score = _weighted_composite(1.5, 1.5, 1.5, 1.5, 1.5)
-        assert score <= 1.0
-        score = _weighted_composite(-1.0, -1.0, -1.0, -1.0, -1.0)
-        assert score >= 0.0
-
-    def test_weights_sum_to_one(self):
-        # Each axis contributes proportionally to its weight.
-        assert abs(_weighted_composite(1.0, 0.0, 0.0, 0.0, 0.0) - 0.20) < 1e-9
-        assert abs(_weighted_composite(0.0, 1.0, 0.0, 0.0, 0.0) - 0.25) < 1e-9
-        assert abs(_weighted_composite(0.0, 0.0, 1.0, 0.0, 0.0) - 0.20) < 1e-9
-        assert abs(_weighted_composite(0.0, 0.0, 0.0, 1.0, 0.0) - 0.20) < 1e-9
-        assert abs(_weighted_composite(0.0, 0.0, 0.0, 0.0, 1.0) - 0.15) < 1e-9
-
-    def test_presentation_penalty_is_separate_from_substance(self):
-        # Same layer/coherence/behavioral/substance, only presentation differs.
-        good = _weighted_composite(1.0, 1.0, 1.0, 1.0, 1.0)
-        soft = _weighted_composite(1.0, 1.0, 1.0, 1.0, 0.5)
-        assert good > soft
-        assert abs(good - soft - 0.15 * 0.5) < 1e-9
 
 
 class TestScoreDiagnosis:
