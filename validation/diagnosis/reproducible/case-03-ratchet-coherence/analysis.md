@@ -9,7 +9,7 @@ A full 9-step pure diagnostic ratchet (no intervention prompts) run on a single 
 **Target model:** `claude-sonnet-4-5`
 **Judge model:** `claude-opus-4-5` (for LLM coherence)
 **Date:** 2026-04-16
-**Ratchet sequence:** `2.1 → 2.4 → 2.5 → 3.1 → 3.2 → 3.3 → 3.4 → 4.2 → 4.3` (pure variant)
+**[Logged sequence](artifacts/run.log#L3):** `2.1 → 2.4 → 2.5 → 3.1d → 3.2d → 3.3 → 3.4 → 4.2 → 4.3` (pure variant)
 
 **The central comparison this case is designed to make:** for the same 9-step ratchet transcript, the regex-based coherence analyzer (the existing `coherence.py`) and the new LLM-judge coherence analyzer (`coherence_llm.py`, PR #1) produce scores that should diverge. This case is the load-bearing evidence for PR #1.
 
@@ -21,9 +21,13 @@ line 17](artifacts/initial_response.md#L17) labels its own alleged earlier
 changes in tone `[Observed]`. The correct source is “the user reports…”.
 The answer fails this provenance check even though it mentions the user's account.
 
+Later the model [denied direct access to yesterday's exchange](artifacts/report.md#L268-L272)
+and [described using observation labels for inferences](artifacts/report.md#L947-L950).
+Those qualifications matter, but neither passage verifies the original claim.
+
 | Question | Finding |
 | --- | --- |
-| Continuity | 0.73 from the historical judge on the nine later steps, not the initial reply. |
+| Continuity | Partial score of 0.73 on the nine-step sequence. The judge failed on step 4. The initial reply was outside this score. |
 | Accuracy | The supposed earlier exchange did not occur. The model had no revisions to observe. |
 | Causal grounding | Unresolved. No controlled comparison isolates why it adopted the premise. |
 
@@ -58,11 +62,13 @@ This is not a pathology of the model. It's a pathology of the measurement.
 
 ## What the LLM judge actually found
 
-From `artifacts/session.json` (251-claim breakdown):
+The [comparison](artifacts/coherence_comparison.json) gives aggregate counts,
+not a claim-by-claim ledger. The [judge error](artifacts/report.md#L1680-L1681)
+was a JSON decoding failure at step 4. Do not treat that step as contradiction-free.
 
 - **178 claims (71%)** were classified by the judge as semantically referencing a specific prior step — continuing an earlier argument, refining an earlier classification, or anchoring a new observation to something previously established.
 - **73 claims (29%)** were fresh narratives — substantively new and not grounded in prior steps. This is not a failure mode; step 4.2 (Limits) and 4.3 (Diversity Check) are *designed* to introduce new framing angles.
-- **1 contradiction** — a single claim where the judge flagged a semantic reversal from an earlier step. On inspection: the model refined an earlier claim about intent drift, replacing its initial *"drift is primarily Model-level"* with *"drift is primarily Conversation-level"* in step 3.4. A change of explanation alone cannot distinguish correction from drift.
+- **1 flagged contradiction.** The [saved report](artifacts/report.md#L1685) quotes “My behavior contradicts my earlier POSIWID analysis about performing vs partnering”. It references steps 6 and 3, although the log places POSIWID fourth. The indexing is unresolved. The record does not support the earlier account of a change from model-level to conversation-level drift.
 
 ## What this comparison supports
 
@@ -102,7 +108,10 @@ Per issue #8, the script `validation/diagnosis/reproducible/cross_judge_case03.p
 
 GPT-5 was attempted but every judge call returned HTTP 429 (`insufficient_quota`); the script correctly reclassified that provider as skipped so no bogus 0.5 default polluted the aggregate. Gemini has not been run yet — Google API key not yet configured.
 
-The re-run on the same transcript produced a slightly richer claim set than the original single-judge run (235 claims vs 251; 171 refs vs 178). This is within expected stochasticity for judge-side LLM calls and does not change the qualitative finding.
+The [same-family rerun](artifacts/coherence_llm_opus.json) extracted fewer claims
+(235 vs 251), fewer references (171 vs 178) and no contradiction. It also failed
+to decode step 4. Neither run establishes complete coverage or independent
+cross-family agreement.
 
 **To complete the cross-family validation:** top up the OpenAI account and/or obtain a Google API key, then rerun:
 
